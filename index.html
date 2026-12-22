@@ -1788,6 +1788,108 @@
       }
     }
 
+
+    function ensureFx() {
+      if (!game.fx) {
+        game.fx = { shake: 0, hitStop: 0, flashColor: '#fde047', flashAlpha: 0, ripples: [], pops: [], splashes: [], stars: [] };
+      }
+      return game.fx;
+    }
+
+    function fxShake(amount) {
+      const fx = ensureFx();
+      fx.shake = Math.max(fx.shake, amount || 6);
+    }
+
+    function fxHitStop(sec) {
+      const fx = ensureFx();
+      fx.hitStop = Math.max(fx.hitStop, sec || 0.042);
+    }
+
+    function fxFlash(color, alpha) {
+      const fx = ensureFx();
+      fx.flashColor = color || '#fde047';
+      fx.flashAlpha = Math.max(fx.flashAlpha, alpha || 0.28);
+    }
+
+    function fxRipple(x, y, r0, maxR, color, life, lw) {
+      ensureFx().ripples.push({
+        x, y, r: r0 || 14, maxR: maxR || 86,
+        color: color || '#fde047',
+        life: life || 0.42, maxLife: life || 0.42,
+        lw: lw || 5
+      });
+    }
+
+    function fxPop(x, y, text, color, stroke, size, life, vy) {
+      ensureFx().pops.push({
+        x, y, text,
+        color: color || '#fde047',
+        stroke: stroke || '#0f172a',
+        size: size || 24,
+        life: life || 0.62, maxLife: life || 0.62,
+        vy: vy == null ? -42 : vy
+      });
+    }
+
+    function fxSplash(x, y, count, color) {
+      const fx = ensureFx();
+      for (let i = 0; i < (count || 20); i++) {
+        const ang = -Math.PI * (0.12 + Math.random() * 0.76);
+        const spd = 110 + Math.random() * 210;
+        fx.splashes.push({
+          x: x + (Math.random() - 0.5) * 34,
+          y: y + (Math.random() - 0.5) * 8,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 40,
+          r: 3 + Math.random() * 5,
+          color: color || (Math.random() > 0.35 ? '#7dd3fc' : '#e0f2fe'),
+          life: 0.52 + Math.random() * 0.34,
+          maxLife: 0.86
+        });
+      }
+    }
+
+    function fxStarBurst(x, y, count, colors) {
+      const fx = ensureFx();
+      const palette = colors || ['#fde047', '#facc15', '#fb923c', '#f472b6', '#38bdf8'];
+      for (let i = 0; i < (count || 12); i++) {
+        const ang = (Math.PI * 2 * i) / (count || 12) + (Math.random() - 0.5) * 0.35;
+        const spd = 95 + Math.random() * 190;
+        fx.stars.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 45,
+          r: 7 + Math.random() * 7,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 10,
+          color: palette[i % palette.length],
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9
+        });
+      }
+    }
+
+    function drawStarShape(cx, cy, r, rot, color) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.45;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function sfxWin() {
       if (playSfxBuf('win', 0.72, 1.0)) return;
       [523, 659, 784, 1046].forEach((f, i) => {
@@ -2186,6 +2288,7 @@
       lockInput: false,
       transition: null, // { timer: number, fn: Function } — pause-aware & session-safe!
       particles: [],
+      fx: { shake: 0, hitStop: 0, flashColor: '#fde047', flashAlpha: 0, ripples: [], pops: [], splashes: [], stars: [] },
       rafId: null,
       lastFrame: 0,
       toastTimer: null,
@@ -2307,6 +2410,7 @@
       game.lockInput = true;
       game.transition = null;
       game.particles = [];
+      game.fx = { shake: 0, hitStop: 0, flashColor: '#fde047', flashAlpha: 0, ripples: [], pops: [], splashes: [], stars: [] };
 
       // Exact 3.0s countdown so step starts cleanly at 3 (never flashes 4!)
       game.countdownActive = true;
@@ -2511,8 +2615,18 @@
         const chantRate = Math.min(1.36, 1.08 + (game.speedLv - 1) * 0.028);
 
         if (game.modeId === 'track') {
-          game.track.laserTimer = 0.36;
-          spawnParticles(w * game.track.meteorX, h * 0.5, '#fbbf24', 22);
+          const ex = w * game.track.meteorX;
+          const ey = h * 0.5;
+          game.track.laserTimer = 0.40;
+          spawnParticles(ex, ey, '#fbbf24', 26);
+          fxHitStop(0.045);
+          fxShake(game.combo >= 3 ? 10 : 7);
+          fxFlash('#fde047', 0.24);
+          fxRipple(ex, ey, 16, 108, '#fde047', 0.44, 7);
+          fxRipple(ex, ey, 10, 74, '#38bdf8', 0.36, 5);
+          fxRipple(w * 0.14, ey, 10, 48, '#7dd3fc', 0.24, 4);
+          fxStarBurst(ex, ey, game.combo >= 3 ? 14 : 9);
+          fxPop(ex, ey - 38, game.combo >= 3 ? `爆擊 x${game.combo}!` : 'HIT!', '#fde047', '#0f172a', game.combo >= 3 ? 28 : 25, 0.65);
           playTTS(`f_${q.a}_${q.b}`, chantRate, { protectChant: true });
         } else if (game.modeId === 'taiko') {
           game.taiko.cleared = true;
@@ -2521,9 +2635,21 @@
           triggerTaikoHit('both', '良！', true, true);
           playTTS(`f_${q.a}_${q.b}`, chantRate, { protectChant: true });
         } else if (game.modeId === 'tower') {
+          const prevTier = (game.combo - 1) >= 6 ? 3 : ((game.combo - 1) >= 3 ? 2 : 1);
+          const nextTier = game.combo >= 6 ? 3 : (game.combo >= 3 ? 2 : 1);
+          const sx = w * (0.24 + (nextTier - 1) * 0.11);
+          const sy = h * 0.43;
+          fxRipple(sx, sy, 10, 52, '#38bdf8', 0.28, 4);
+          if (nextTier > prevTier) {
+            fxFlash('#fde047', 0.32);
+            fxShake(9);
+            fxRipple(sx, sy, 18, 122, '#fde047', 0.56, 8);
+            fxStarBurst(sx, sy, 16);
+            fxPop(sx, sy - 46, `守護獸進化 Lv.${nextTier}!`, '#fef08a', '#7c2d12', 26, 0.95, -36);
+          }
           game.tower.shots.push({
-            x: w * 0.26,
-            y: h * 0.44,
+            x: sx,
+            y: sy,
             tx: w * game.tower.enemyX,
             ty: h * 0.62,
             t: 0,
@@ -2532,7 +2658,17 @@
           playTTS(`f_${q.a}_${q.b}`, chantRate, { protectChant: true });
         } else if (game.modeId === 'monkey') {
           game.monkey.step++;
-          spawnParticles(w * 0.48, h * 0.45, '#facc15', 18);
+          const total = game.monkey.totalSteps || 9;
+          const topY = 44;
+          const botY = h - 26;
+          const stepH = (botY - topY) / total;
+          const mx = w * 0.48;
+          const my = botY - Math.min(total, game.monkey.step) * stepH - 18;
+          spawnParticles(mx, my + 12, '#facc15', 18);
+          fxRipple(mx, my + 18, 10, 62, '#4ade80', 0.34, 4);
+          fxStarBurst(mx, my, game.combo >= 3 ? 10 : 6, ['#fde047', '#4ade80', '#ffffff']);
+          fxShake(3.5);
+          fxPop(mx + 46, my - 10, game.combo >= 3 ? `連爬 x${game.combo}!` : '爬升 +1 ↑', '#86efac', '#064e3b', 22, 0.62, -48);
           playTTS(`f_${q.a}_${q.b}`, Math.min(1.38, chantRate + 0.04), { protectChant: true });
         } else if (game.modeId === 'sushi') {
           const matchedPlate = sushiPlate || game.sushi.plates.find(p => p.val === val);
@@ -2546,7 +2682,15 @@
             t: 0
           };
           matchedPlate && (matchedPlate.served = true);
-          spawnParticles(w * 0.24, h * 0.26, '#4ade80', 20);
+          const cx = w * 0.24;
+          const cy = h * 0.26;
+          spawnParticles(cx, cy, '#4ade80', 20);
+          fxHitStop(game.combo >= 3 ? 0.042 : 0.025);
+          fxShake(game.combo >= 3 ? 8 : 4.5);
+          fxFlash(game.combo >= 3 ? '#fde047' : '#86efac', game.combo >= 3 ? 0.26 : 0.16);
+          fxRipple(cx, cy, 18, game.combo >= 3 ? 116 : 84, game.combo >= 3 ? '#fde047' : '#4ade80', 0.48, 6);
+          fxStarBurst(cx, cy, Math.min(20, 8 + game.combo * 2));
+          fxPop(cx + 38, cy - 36, game.combo >= 3 ? `連擊 x${game.combo} 爆星!` : '好吃！★', '#fde047', '#7c2d12', game.combo >= 3 ? 25 : 23, 0.72, -38);
           playTTS(`f_${q.a}_${q.b}`, chantRate, { protectChant: true });
         }
 
@@ -2594,6 +2738,11 @@
         keypadVal.textContent = '_';
       }
 
+      const fw = game.stageW || 640;
+      const fh = game.stageH || 280;
+      fxShake(game.modeId === 'monkey' ? 12 : 8);
+      fxFlash(game.modeId === 'monkey' ? '#38bdf8' : '#ef4444', 0.28);
+
       if (game.modeId === 'monkey') {
         game.monkey.slipTimer = 0.65;
         if (state.settings.monkeyRule === 'hard') {
@@ -2606,6 +2755,23 @@
           game.monkey.floodStep = Math.min(game.monkey.floodStep, Math.max(-0.4, game.monkey.step - 1.2));
         }
         game.monkey.hitCooldown = 1.6;
+        // Dramatic water splash droplets & ripples!
+        const total = game.monkey.totalSteps || 9;
+        const botY = fh - 26;
+        const stepH = (botY - 44) / total;
+        const waterY = Math.min(fh - 14, botY - Math.max(0, game.monkey.floodStep) * stepH);
+        const mx = fw * 0.48;
+        fxSplash(mx, waterY, 28);
+        fxRipple(mx, waterY, 16, 108, '#7dd3fc', 0.52, 6);
+        fxRipple(mx, waterY, 10, 72, '#e0f2fe', 0.38, 4);
+        fxPop(mx, Math.max(48, waterY - 42), isTimeout ? '噗通！落水' : '滑落濺水！', '#bae6fd', '#0c4a6e', 26, 0.85, -34);
+      } else if (game.modeId === 'track') {
+        fxPop(fw * 0.24, fh * 0.36, isTimeout ? '衝線失敗！' : 'MISS!', '#fca5a5', '#7f1d1d', 25, 0.68);
+      } else if (game.modeId === 'tower') {
+        fxRipple(fw * 0.12, fh * 0.56, 18, 92, '#ef4444', 0.42, 6);
+        fxPop(fw * 0.22, fh * 0.36, '城牆受擊!', '#fca5a5', '#7f1d1d', 24, 0.70);
+      } else if (game.modeId === 'sushi') {
+        fxPop(fw * 0.30, fh * 0.26, '點錯盤啦！', '#fca5a5', '#7f1d1d', 24, 0.68);
       }
 
       const prefix = isTimeout
@@ -2722,6 +2888,43 @@
     }
 
     function updateStage(dt) {
+      const fx = ensureFx();
+      if (fx.shake > 0) fx.shake = Math.max(0, fx.shake - dt * 36);
+      if (fx.flashAlpha > 0) fx.flashAlpha = Math.max(0, fx.flashAlpha - dt * 1.15);
+      for (let i = fx.ripples.length - 1; i >= 0; i--) {
+        fx.ripples[i].life -= dt;
+        if (fx.ripples[i].life <= 0) fx.ripples.splice(i, 1);
+      }
+      for (let i = fx.pops.length - 1; i >= 0; i--) {
+        fx.pops[i].y += fx.pops[i].vy * dt;
+        fx.pops[i].vy *= 0.94;
+        fx.pops[i].life -= dt;
+        if (fx.pops[i].life <= 0) fx.pops.splice(i, 1);
+      }
+      for (let i = fx.splashes.length - 1; i >= 0; i--) {
+        const sp = fx.splashes[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vy += 420 * dt;
+        sp.life -= dt;
+        if (sp.life <= 0) fx.splashes.splice(i, 1);
+      }
+      for (let i = fx.stars.length - 1; i >= 0; i--) {
+        const st = fx.stars[i];
+        st.x += st.vx * dt;
+        st.y += st.vy * dt;
+        st.vy += 260 * dt;
+        st.rot += st.vrot * dt;
+        st.life -= dt;
+        if (st.life <= 0) fx.stars.splice(i, 1);
+      }
+
+      // Hit-stop freeze frame (juicy impact feel!)
+      if (fx.hitStop > 0) {
+        fx.hitStop = Math.max(0, fx.hitStop - dt);
+        return;
+      }
+
       // Particles always animate
       for (let i = game.particles.length - 1; i >= 0; i--) {
         const p = game.particles[i];
@@ -2878,7 +3081,14 @@
             if (!s.exploded) {
               s.exploded = true;
               game.tower.enemyDefeated = true;
-              spawnParticles(s.tx, s.ty, '#38bdf8', 24);
+              spawnParticles(s.tx, s.ty, '#38bdf8', 28);
+              fxHitStop(0.042);
+              fxShake(8.5);
+              fxFlash('#38bdf8', 0.20);
+              fxRipple(s.tx, s.ty, 14, 98, '#38bdf8', 0.42, 6);
+              fxRipple(s.tx, s.ty, 8, 66, '#fde047', 0.34, 4);
+              fxStarBurst(s.tx, s.ty, 10, ['#38bdf8', '#fde047', '#ffffff']);
+              fxPop(s.tx, s.ty - 36, '防禦成功!', '#7dd3fc', '#0f172a', 23, 0.62);
             }
             game.tower.shots.splice(i, 1);
           }
@@ -2896,7 +3106,15 @@
     function drawStage() {
       const w = game.stageW;
       const h = game.stageH;
+      const fx = ensureFx();
       ctx.clearRect(0, 0, w, h);
+
+      ctx.save();
+      if (fx.shake > 0.25) {
+        const sx = (Math.random() - 0.5) * fx.shake;
+        const sy = (Math.random() - 0.5) * fx.shake * 0.85;
+        ctx.translate(sx, sy);
+      }
 
       if (game.modeId === 'track') drawTrack(w, h);
       else if (game.modeId === 'taiko') drawTaiko(w, h);
@@ -2922,6 +3140,69 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+
+      // Global Shockwave Ripples
+      for (const rp of fx.ripples) {
+        const p = 1 - Math.max(0, rp.life / rp.maxLife);
+        const rad = rp.r + (rp.maxR - rp.r) * p;
+        ctx.save();
+        ctx.globalAlpha = (1 - p) * 0.92;
+        ctx.strokeStyle = rp.color;
+        ctx.lineWidth = Math.max(1.5, rp.lw * (1 - p * 0.72));
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Water Splash Droplets
+      for (const sp of fx.splashes) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+        ctx.fillStyle = sp.color;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Spinning Star Bursts (Sushi combo / Track / Tower / Monkey)
+      for (const st of fx.stars) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, st.life / st.maxLife);
+        drawStarShape(st.x, st.y, st.r * (0.6 + 0.4 * (st.life / st.maxLife)), st.rot, st.color);
+        ctx.restore();
+      }
+
+      // Bold Comic Floating Callouts
+      for (const pop of fx.pops) {
+        const prog = 1 - Math.max(0, pop.life / pop.maxLife);
+        const sc = prog < 0.18 ? (0.7 + (prog / 0.18) * 0.52) : (1.22 - (prog - 0.18) * 0.25);
+        ctx.save();
+        ctx.globalAlpha = prog > 0.7 ? Math.max(0, (1 - prog) / 0.3) : 1;
+        ctx.translate(pop.x, pop.y);
+        ctx.scale(sc, sc);
+        ctx.font = `900 ${pop.size}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = pop.stroke;
+        ctx.lineWidth = 6;
+        ctx.strokeText(pop.text, 0, 0);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, 0, 0);
+        ctx.restore();
+      }
+
+      ctx.restore(); // end shake transform
+
+      // Impact Flash Overlay
+      if (fx.flashAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = fx.flashAlpha;
+        ctx.fillStyle = fx.flashColor;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
 
       // 3-2-1-GO Overlay
       if (game.countdownActive) {
