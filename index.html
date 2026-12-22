@@ -2370,7 +2370,7 @@
       setQuestionBanner(`${q.a} × ${q.b} = ?`, false);
       const promptRate = 1.0 + (game.speedLv - 1) * 0.035;
       if (game.modeId === 'taiko') {
-        setChantText(`節拍口訣：${q.chant.beats[0]} · ${q.chant.beats[1]} · ${q.chant.beats[2]} · ？`);
+        setChantText(`節拍口訣：${q.chant.beats[0]} · ${q.chant.beats[1]} · ＝ · ？`);
       } else if (game.modeId === 'sushi') {
         setChantText('點輸送帶壽司盤，或按下方答案！');
         playQuestionPromptSmart(q, promptRate);
@@ -2400,7 +2400,7 @@
         game.taiko.notes = [
           { beat: 0, type: 'don', text: q.chant.beats[0] },
           { beat: 1, type: 'don', text: q.chant.beats[1] },
-          { beat: 2, type: 'ka',  text: q.chant.beats[2] },
+          { beat: 2, type: 'ka',  text: '＝' },
           { beat: 3, type: 'big', text: '?' }
         ];
       } else if (game.modeId === 'sushi') {
@@ -2854,16 +2854,16 @@
             triggerTaikoHit('both', '打！', true, true);
           }
           if (q) {
-            const ttsRate = 0.96 + (game.speedLv - 1) * 0.045;
-            if (curBeat === 0) {
-              playQuestionPromptSmart(q, ttsRate);
-            }
-            if (curBeat <= 2) {
-              const highlighted = q.chant.beats.slice(0, curBeat + 1).join(' · ');
+            // Sync each syllable TTS directly onto the exact drum beat!
+            const beatRate = Math.min(1.42, Math.max(0.95, 0.58 / beatSec + 0.48));
+            const beatWordKeys = [q.chant.keys[0], q.chant.keys[1], 'de'];
+            const beatVisuals = [q.chant.beats[0], q.chant.beats[1], '＝'];
+            if (curBeat >= 0 && curBeat <= 2) {
+              playTTS(beatWordKeys[curBeat], beatRate);
+              const highlighted = beatVisuals.slice(0, curBeat + 1).join(' · ');
               setChantText(`口訣跟拍：${highlighted} · ？`);
             } else {
-              const highlighted = q.chant.beats.slice(0, 3).join(' · ');
-              setChantText(`輪你擊鼓作答：${highlighted} · ？`);
+              setChantText(`輪你擊鼓作答：${beatVisuals.join(' · ')} · ？`);
             }
           }
         }
